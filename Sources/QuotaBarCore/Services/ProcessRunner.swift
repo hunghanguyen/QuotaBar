@@ -67,6 +67,10 @@ public struct SystemProcessRunner: ProcessRunning {
         timeout: TimeInterval,
         state: RunState
     ) {
+        guard state.isActive else {
+            return
+        }
+
         let process = Process()
         let stdoutPipe = Pipe()
         let stderrPipe = Pipe()
@@ -84,19 +88,18 @@ public struct SystemProcessRunner: ProcessRunning {
             return
         }
 
-        let timer = DispatchSource.makeTimerSource(queue: DispatchQueue.global(qos: .userInitiated))
-        timer.schedule(deadline: .now() + timeout, leeway: .milliseconds(10))
-        timer.setEventHandler {
+        let attached = state.attach(process: process, timeout: timeout) {
             state.terminateAndFinish(with: ProcessRunnerError.timedOut)
         }
-
-        guard state.attach(process: process, timer: timer) else {
+        guard attached else {
             if process.isRunning {
                 process.terminate()
             }
+            try? stdoutPipe.fileHandleForReading.close()
+            try? stderrPipe.fileHandleForReading.close()
+            process.waitUntilExit()
             return
         }
-        timer.resume()
 
         let readGroup = DispatchGroup()
         let stdoutBox = DataBox()
@@ -138,25 +141,39 @@ private final class RunState: @unchecked Sendable {
     private var continuation: CheckedContinuation<ProcessResult, Error>?
     private var process: Process?
     private var timer: (any DispatchSourceTimer)?
-    private var cancelledBeforeStart = false
+    private var isFinished = false
+
+    var isActive: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return continuation != nil && !isFinished
+    }
 
     func setContinuation(_ continuation: CheckedContinuation<ProcessResult, Error>) -> Bool {
         lock.lock()
         defer { lock.unlock() }
-        if cancelledBeforeStart {
+        if isFinished {
             return false
         }
         self.continuation = continuation
         return true
     }
 
-    func attach(process: Process, timer: any DispatchSourceTimer) -> Bool {
+    func attach(
+        process: Process,
+        timeout: TimeInterval,
+        onTimeout: @escaping @Sendable () -> Void
+    ) -> Bool {
         lock.lock()
         defer { lock.unlock() }
-        if continuation == nil {
-            timer.cancel()
+        guard continuation != nil, !isFinished else {
             return false
         }
+        let timer = DispatchSource.makeTimerSource(queue: DispatchQueue.global(qos: .userInitiated))
+        timer.schedule(deadline: .now() + timeout, leeway: .milliseconds(10))
+        timer.setEventHandler(handler: onTimeout)
+        // Resume under lock before storing so cancel() never releases a suspended DispatchSource.
+        timer.resume()
         self.process = process
         self.timer = timer
         return true
@@ -164,30 +181,33 @@ private final class RunState: @unchecked Sendable {
 
     func finish(with result: Result<ProcessResult, Error>) {
         lock.lock()
-        guard let continuation else {
+        guard !isFinished else {
             lock.unlock()
             return
         }
-        self.continuation = nil
+        isFinished = true
+        let continuation = self.continuation
         let timer = self.timer
+        self.continuation = nil
         self.timer = nil
         self.process = nil
         lock.unlock()
 
         timer?.cancel()
-        continuation.resume(with: result)
+        continuation?.resume(with: result)
     }
 
     func terminateAndFinish(with error: Error) {
         lock.lock()
-        guard let continuation else {
-            cancelledBeforeStart = true
+        guard !isFinished else {
             lock.unlock()
             return
         }
-        self.continuation = nil
+        isFinished = true
+        let continuation = self.continuation
         let process = self.process
         let timer = self.timer
+        self.continuation = nil
         self.process = nil
         self.timer = nil
         lock.unlock()
@@ -196,6 +216,6 @@ private final class RunState: @unchecked Sendable {
         if let process, process.isRunning {
             process.terminate()
         }
-        continuation.resume(throwing: error)
+        continuation?.resume(throwing: error)
     }
 }

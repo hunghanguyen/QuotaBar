@@ -318,6 +318,49 @@ final class AntigravityQuotaServiceTests: XCTestCase {
         }
     }
 
+    func testSystemProcessRunnerTaskCancellationInFlightAndImmediate() async throws {
+        let runner = SystemProcessRunner()
+
+        // In-flight cancellation terminates the running subprocess promptly.
+        let inFlightStarted = Date()
+        let inFlightTask = Task {
+            try await runner.run(
+                executablePath: "/bin/sleep",
+                arguments: ["5"],
+                timeout: 5
+            )
+        }
+        try await Task.sleep(nanoseconds: 50_000_000)
+        inFlightTask.cancel()
+        do {
+            _ = try await inFlightTask.value
+            XCTFail("Expected CancellationError for in-flight task cancellation")
+        } catch is CancellationError {
+            XCTAssertLessThan(Date().timeIntervalSince(inFlightStarted), 1.5)
+        }
+
+        // Immediate cancellation across repeated starts must never crash on a suspended DispatchSource.
+        for iteration in 0..<25 {
+            let immediateTask = Task {
+                try await runner.run(
+                    executablePath: "/bin/sleep",
+                    arguments: ["5"],
+                    timeout: 5
+                )
+            }
+            if iteration.isMultiple(of: 2) {
+                await Task.yield()
+            }
+            immediateTask.cancel()
+            do {
+                _ = try await immediateTask.value
+                XCTFail("Expected CancellationError for immediately cancelled task")
+            } catch is CancellationError {
+                // Expected cancellation.
+            }
+        }
+    }
+
     private func assertThrowsAntigravityError(
         _ expected: AntigravityQuotaError,
         file: StaticString = #filePath,
