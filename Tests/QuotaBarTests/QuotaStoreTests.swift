@@ -454,4 +454,8 @@ final class QuotaStoreTests: XCTestCase {
         XCTAssertEqual(store.antigravity.quota, updatedAntigravityQuota)
         XCTAssertNil(store.antigravity.errorMessage)
     }
+
+    func testPollingIntervalIsThreeMinutes() {
+        XCTAssertEqual(QuotaStore.pollingIntervalSeconds, 180)
+    }
 }

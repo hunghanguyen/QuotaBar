@@ -3,7 +3,7 @@ import Foundation
 @MainActor
 public final class QuotaStore: ObservableObject {
     private static let showPercentageKey = "showPercentageInMenuBar"
-    private static let pollingIntervalSeconds: TimeInterval = 300
+    static let pollingIntervalSeconds: TimeInterval = 180
     private static let wakeCooldownSeconds: TimeInterval = 60
     private static let claudeManualDebounceSeconds: TimeInterval = 15
     private static let defaultRateLimitBackoffSeconds: TimeInterval = 300
