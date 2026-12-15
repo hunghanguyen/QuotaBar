@@ -3,12 +3,13 @@ import Combine
 import SwiftUI
 
 @MainActor
-public final class StatusBarController: NSObject {
+public final class StatusBarController: NSObject, NSPopoverDelegate {
     private let store: QuotaStore
     private let statusItem: NSStatusItem
     private let popover: NSPopover
     private var cancellables = Set<AnyCancellable>()
     private var appearanceObservation: NSKeyValueObservation?
+    private var lastCloseMouseDownEventNumber: Int?
     nonisolated(unsafe) private var wakeObserver: NSObjectProtocol?
 
     public init(
@@ -28,6 +29,7 @@ public final class StatusBarController: NSObject {
 
         popover.behavior = .transient
         popover.animates = true
+        popover.delegate = self
         popover.contentViewController = NSHostingController(
             rootView: PopoverView(store: store, onQuit: quitHandler)
         )
@@ -35,7 +37,7 @@ public final class StatusBarController: NSObject {
         if let button = statusItem.button {
             button.target = self
             button.action = #selector(togglePopover(_:))
-            button.sendAction(on: [.leftMouseUp])
+            button.sendAction(on: [.leftMouseDown])
             button.imagePosition = .imageOnly
 
             appearanceObservation = button.observe(\.effectiveAppearance, options: [.new]) { [weak self] _, _ in
@@ -120,7 +122,21 @@ public final class StatusBarController: NSObject {
         )
     }
 
+    public func popoverDidClose(_ notification: Notification) {
+        if let event = NSApp.currentEvent, event.type == .leftMouseDown {
+            lastCloseMouseDownEventNumber = event.eventNumber
+        }
+    }
+
     @objc private func togglePopover(_ sender: AnyObject?) {
+        if let event = NSApp.currentEvent,
+           event.type == .leftMouseDown,
+           event.eventNumber == lastCloseMouseDownEventNumber
+        {
+            lastCloseMouseDownEventNumber = nil
+            return
+        }
+
         if popover.isShown {
             popover.performClose(sender)
             return
