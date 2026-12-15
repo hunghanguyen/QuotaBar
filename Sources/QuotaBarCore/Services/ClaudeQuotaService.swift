@@ -5,9 +5,11 @@ public protocol HTTPTransport: Sendable {
 }
 
 public struct URLSessionTransport: HTTPTransport {
-    private let session: URLSession
+    public static let defaultSession: URLSession = URLSession(configuration: .ephemeral)
 
-    public init(session: URLSession = .shared) {
+    let session: URLSession
+
+    public init(session: URLSession = URLSessionTransport.defaultSession) {
         self.session = session
     }
 
@@ -120,6 +122,8 @@ public final class ClaudeQuotaService: QuotaFetching, @unchecked Sendable {
         var request = URLRequest(url: Self.usageURL)
         request.httpMethod = "GET"
         request.timeoutInterval = 15
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.httpShouldHandleCookies = false
         request.setValue("Bearer \(credentials.accessToken)", forHTTPHeaderField: "Authorization")
         request.setValue(Self.anthropicBetaHeader, forHTTPHeaderField: "anthropic-beta")
         request.setValue("claude-code/\(cliVersion)", forHTTPHeaderField: "User-Agent")
@@ -131,9 +135,14 @@ public final class ClaudeQuotaService: QuotaFetching, @unchecked Sendable {
             (data, response) = try await transport.data(for: request)
         } catch is CancellationError {
             throw CancellationError()
+        } catch let urlError as URLError where urlError.code == .cancelled {
+            throw CancellationError()
         } catch let error as ClaudeQuotaError {
             throw error
         } catch {
+            if Task.isCancelled {
+                throw CancellationError()
+            }
             let sanitized = Self.sanitize(error.localizedDescription, secret: credentials.accessToken)
             throw ClaudeQuotaError.networkError(sanitized)
         }

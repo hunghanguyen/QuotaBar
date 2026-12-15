@@ -400,4 +400,58 @@ final class QuotaStoreTests: XCTestCase {
         await store.refresh(manual: false)
         XCTAssertEqual(store.lastUpdatedAt, baseDate.addingTimeInterval(5))
     }
+
+    func testRefreshIgnoresURLErrorCancelledAndPreservesState() async {
+        let baseDate = Date(timeIntervalSince1970: 1_700_000_000)
+        let clock = TestClock(baseDate)
+        let initialClaudeQuota = Self.makeQuota(
+            fiveHourPercent: 42,
+            weeklyPercent: 18,
+            planLabel: "Max",
+            fetchedAt: baseDate
+        )
+        let initialAntigravityQuota = Self.makeQuota(
+            fiveHourPercent: 12,
+            weeklyPercent: 8,
+            planLabel: "Gemini",
+            fetchedAt: baseDate
+        )
+
+        let claudeService = StubQuotaService { initialClaudeQuota }
+        let antigravityService = StubQuotaService { initialAntigravityQuota }
+        let (defaults, _) = makeDefaults()
+
+        let store = QuotaStore(
+            claudeService: claudeService,
+            antigravityService: antigravityService,
+            launchAtLogin: StubLaunchAtLoginService(),
+            defaults: defaults,
+            now: { clock.now }
+        )
+
+        await store.refresh(manual: false)
+        XCTAssertEqual(store.claude.quota, initialClaudeQuota)
+        XCTAssertNil(store.claude.errorMessage)
+
+        clock.advance(by: 60)
+        claudeService.setHandler {
+            throw URLError(.cancelled)
+        }
+        let updatedAntigravityQuota = Self.makeQuota(
+            fiveHourPercent: 25,
+            weeklyPercent: 12,
+            planLabel: "Gemini",
+            fetchedAt: clock.now
+        )
+        antigravityService.setHandler { updatedAntigravityQuota }
+
+        await store.refresh(manual: false)
+
+        XCTAssertEqual(store.claude.quota, initialClaudeQuota)
+        XCTAssertNil(store.claude.errorMessage)
+        XCTAssertNil(store.claude.backoffUntil)
+        XCTAssertFalse(store.claude.isLoading)
+        XCTAssertEqual(store.antigravity.quota, updatedAntigravityQuota)
+        XCTAssertNil(store.antigravity.errorMessage)
+    }
 }

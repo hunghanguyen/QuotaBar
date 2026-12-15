@@ -169,6 +169,8 @@ final class ClaudeQuotaServiceTests: XCTestCase {
         let request = try XCTUnwrap(transport.requests.first)
         XCTAssertEqual(request.url?.absoluteString, "https://api.anthropic.com/api/oauth/usage")
         XCTAssertEqual(request.timeoutInterval, 15)
+        XCTAssertEqual(request.cachePolicy, .reloadIgnoringLocalCacheData)
+        XCTAssertFalse(request.httpShouldHandleCookies)
         XCTAssertEqual(
             request.value(forHTTPHeaderField: "Authorization"),
             "Bearer sk-ant-oat01-SECRET_TEST"
@@ -504,5 +506,76 @@ final class ClaudeQuotaServiceTests: XCTestCase {
             ),
             "/usr/local/bin/claude"
         )
+    }
+
+    func testURLSessionTransportUsesSharedEphemeralSession() {
+        let firstTransport = URLSessionTransport()
+        let secondTransport = URLSessionTransport()
+
+        XCTAssertTrue(firstTransport.session === URLSessionTransport.defaultSession)
+        XCTAssertTrue(secondTransport.session === URLSessionTransport.defaultSession)
+        XCTAssertFalse(firstTransport.session === URLSession.shared)
+
+        let config = firstTransport.session.configuration
+        XCTAssertEqual(config.urlCache?.diskCapacity ?? 0, 0)
+        XCTAssertFalse(config.urlCache === URLCache.shared)
+        XCTAssertFalse(config.httpCookieStorage === HTTPCookieStorage.shared)
+        XCTAssertFalse(config.urlCredentialStorage === URLCredentialStorage.shared)
+    }
+
+    func testFetchMapsURLErrorCancelledAndCancelledTaskFallbackToCancellationError() async {
+        let runner = StubProcessRunner { executablePath, _, _ in
+            if executablePath == "/usr/bin/security" {
+                return ProcessResult(
+                    exitCode: 0,
+                    stdout: Self.credentialsJSON(),
+                    stderr: Data()
+                )
+            }
+            return ProcessResult(exitCode: 1, stdout: Data(), stderr: Data())
+        }
+
+        let cancelledTransport = StubHTTPTransport { _ in
+            throw URLError(.cancelled)
+        }
+        let cancelledService = ClaudeQuotaService(
+            runner: runner,
+            transport: cancelledTransport,
+            credentialsFilePath: "/nonexistent/.credentials.json",
+            now: { Date(timeIntervalSince1970: 1_700_000_000) }
+        )
+
+        do {
+            _ = try await cancelledService.fetchQuota()
+            XCTFail("Expected CancellationError when transport throws URLError.cancelled")
+        } catch is CancellationError {
+            // Expected
+        } catch {
+            XCTFail("Expected CancellationError, got \(error)")
+        }
+
+        let fallbackTransport = StubHTTPTransport { _ in
+            throw URLError(.timedOut)
+        }
+        let fallbackService = ClaudeQuotaService(
+            runner: runner,
+            transport: fallbackTransport,
+            credentialsFilePath: "/nonexistent/.credentials.json",
+            now: { Date(timeIntervalSince1970: 1_700_000_000) }
+        )
+
+        let cancelledTask = Task {
+            try await fallbackService.fetchQuota()
+        }
+        cancelledTask.cancel()
+
+        do {
+            _ = try await cancelledTask.value
+            XCTFail("Expected CancellationError when Task is cancelled")
+        } catch is CancellationError {
+            // Expected
+        } catch {
+            XCTFail("Expected CancellationError, got \(error)")
+        }
     }
 }

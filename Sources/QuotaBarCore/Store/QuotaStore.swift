@@ -193,18 +193,33 @@ public final class QuotaStore: ObservableObject {
     }
 
     private nonisolated static func fetch(using service: QuotaFetching) async -> FetchOutcome {
+        if Task.isCancelled {
+            return .cancelled
+        }
+
         do {
             let quota = try await service.fetchQuota()
+            if Task.isCancelled {
+                return .cancelled
+            }
             return .success(quota)
         } catch is CancellationError {
             return .cancelled
+        } catch let urlError as URLError where urlError.code == .cancelled {
+            return .cancelled
         } catch let claudeError as ClaudeQuotaError {
+            if Task.isCancelled {
+                return .cancelled
+            }
             let message = claudeError.errorDescription ?? claudeError.localizedDescription
             if case .rateLimited(let retryAfter) = claudeError {
                 return .failure(message: message, isRateLimited: true, retryAfter: retryAfter)
             }
             return .failure(message: message, isRateLimited: false, retryAfter: nil)
         } catch {
+            if Task.isCancelled {
+                return .cancelled
+            }
             let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             return .failure(message: message, isRateLimited: false, retryAfter: nil)
         }
