@@ -46,7 +46,11 @@ public struct ProviderQuota: Equatable, Sendable {
         planLabel: String?,
         fetchedAt: Date
     ) {
-        self.fiveHour = fiveHour
+        if weekly.roundedPercent == 0 {
+            self.fiveHour = QuotaWindow(remainingPercent: 0, resetsAt: fiveHour.resetsAt)
+        } else {
+            self.fiveHour = fiveHour
+        }
         self.weekly = weekly
         self.planLabel = planLabel
         self.fetchedAt = fetchedAt

@@ -177,14 +177,18 @@ private struct ProviderCardView: View {
             }
 
             if let quota = state.quota {
-                QuotaRowView(
-                    label: "5h limit",
-                    window: quota.fiveHour,
-                    resetText: QuotaFormatting.resetText(
+                let fiveHourResetText: String? = quota.weekly.roundedPercent == 0
+                    ? "Đã hết hạn mức tuần"
+                    : QuotaFormatting.resetText(
                         for: quota.fiveHour,
                         now: now,
                         includeClockTime: false
-                    ),
+                    )
+
+                QuotaRowView(
+                    label: "5h limit",
+                    window: quota.fiveHour,
+                    resetText: fiveHourResetText,
                     isDark: isDark
                 )
 

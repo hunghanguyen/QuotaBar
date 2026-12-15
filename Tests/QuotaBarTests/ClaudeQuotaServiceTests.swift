@@ -189,7 +189,9 @@ final class ClaudeQuotaServiceTests: XCTestCase {
         )
 
         XCTAssertEqual(quota.planLabel, "Team")
-        XCTAssertEqual(quota.fiveHour.remainingPercent, 100)
+        // Weekly is 0% remaining (100% utilized), so effective 5h remaining is also 0%.
+        XCTAssertEqual(quota.fiveHour.remainingPercent, 0)
+        XCTAssertEqual(quota.fiveHour.severity, .critical)
         XCTAssertNil(quota.fiveHour.resetsAt)
         XCTAssertEqual(quota.weekly.remainingPercent, 0)
         XCTAssertNotNil(quota.weekly.resetsAt)

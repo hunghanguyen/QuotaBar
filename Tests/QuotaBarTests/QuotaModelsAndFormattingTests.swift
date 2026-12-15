@@ -52,4 +52,26 @@ final class QuotaModelsAndFormattingTests: XCTestCase {
         let a = ProviderState(quota: ProviderQuota(fiveHour: .init(remainingPercent: 87, resetsAt: nil), weekly: .init(remainingPercent: 56, resetsAt: nil), planLabel: "Gemini", fetchedAt: now))
         XCTAssertEqual(QuotaFormatting.tooltipText(claude: c, antigravity: a), "Claude: 5h còn 63% · Weekly còn 18%\nAntigravity (Gemini): 5h còn 87% · Weekly còn 56%")
     }
+
+    func testProviderQuotaZeroesFiveHourWhenWeeklyExhausted() {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let exhausted = ProviderQuota(
+            fiveHour: QuotaWindow(remainingPercent: 100, resetsAt: nil),
+            weekly: QuotaWindow(remainingPercent: 0, resetsAt: now.addingTimeInterval(3600)),
+            planLabel: "Team",
+            fetchedAt: now
+        )
+        XCTAssertEqual(exhausted.fiveHour.remainingPercent, 0)
+        XCTAssertEqual(exhausted.fiveHour.severity, .critical)
+        XCTAssertEqual(exhausted.weekly.remainingPercent, 0)
+
+        let active = ProviderQuota(
+            fiveHour: QuotaWindow(remainingPercent: 80, resetsAt: nil),
+            weekly: QuotaWindow(remainingPercent: 25, resetsAt: now.addingTimeInterval(3600)),
+            planLabel: "Team",
+            fetchedAt: now
+        )
+        XCTAssertEqual(active.fiveHour.remainingPercent, 80)
+        XCTAssertEqual(active.fiveHour.severity, .normal)
+    }
 }

@@ -178,7 +178,7 @@ final class AntigravityQuotaServiceTests: XCTestCase {
     }
 
     func testClampsOutOfRangeRemainingFractionsAndHandlesMissingResetTime() async throws {
-        let fixture = """
+        let overOneFixture = """
         {
           "command": {
             "data": {
@@ -194,6 +194,46 @@ final class AntigravityQuotaServiceTests: XCTestCase {
                     {
                       "id": "gemini-weekly",
                       "window": "weekly",
+                      "remaining_fraction": 0.5
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+        """
+
+        let overOneService = AntigravityQuotaService(
+            runner: StubProcessRunner { _, _, _ in
+                ProcessResult(exitCode: 0, stdout: Data(overOneFixture.utf8), stderr: Data())
+            },
+            binaryPathResolver: { "/opt/homebrew/bin/agy" },
+            now: { Date(timeIntervalSince1970: 1_700_000_000) }
+        )
+
+        let overOneQuota = try await overOneService.fetchQuota()
+        XCTAssertEqual(overOneQuota.fiveHour.remainingPercent, 100)
+        XCTAssertNil(overOneQuota.fiveHour.resetsAt)
+        XCTAssertEqual(overOneQuota.weekly.remainingPercent, 50)
+        XCTAssertNil(overOneQuota.weekly.resetsAt)
+
+        let negativeWeeklyFixture = """
+        {
+          "command": {
+            "data": {
+              "groups": [
+                {
+                  "name": "Gemini Models",
+                  "buckets": [
+                    {
+                      "id": "gemini-5h",
+                      "window": "5h",
+                      "remaining_fraction": 0.8
+                    },
+                    {
+                      "id": "gemini-weekly",
+                      "window": "weekly",
                       "remaining_fraction": -0.05
                     }
                   ]
@@ -204,21 +244,18 @@ final class AntigravityQuotaServiceTests: XCTestCase {
         }
         """
 
-        let runner = StubProcessRunner { _, _, _ in
-            ProcessResult(exitCode: 0, stdout: Data(fixture.utf8), stderr: Data())
-        }
-        let service = AntigravityQuotaService(
-            runner: runner,
+        let negativeWeeklyService = AntigravityQuotaService(
+            runner: StubProcessRunner { _, _, _ in
+                ProcessResult(exitCode: 0, stdout: Data(negativeWeeklyFixture.utf8), stderr: Data())
+            },
             binaryPathResolver: { "/opt/homebrew/bin/agy" },
             now: { Date(timeIntervalSince1970: 1_700_000_000) }
         )
 
-        let quota = try await service.fetchQuota()
-
-        XCTAssertEqual(quota.fiveHour.remainingPercent, 100)
-        XCTAssertNil(quota.fiveHour.resetsAt)
-        XCTAssertEqual(quota.weekly.remainingPercent, 0)
-        XCTAssertNil(quota.weekly.resetsAt)
+        let exhaustedQuota = try await negativeWeeklyService.fetchQuota()
+        XCTAssertEqual(exhaustedQuota.weekly.remainingPercent, 0)
+        XCTAssertEqual(exhaustedQuota.fiveHour.remainingPercent, 0)
+        XCTAssertNil(exhaustedQuota.weekly.resetsAt)
     }
 
     func testFailureModesReturnTypedErrors() async {
