@@ -16,6 +16,10 @@ let package = Package(
         .target(
             name: "QuotaBarCore"
         ),
+        .executableTarget(
+            name: "QuotaBar",
+            dependencies: ["QuotaBarCore"]
+        ),
         .testTarget(
             name: "QuotaBarTests",
             dependencies: ["QuotaBarCore"]
