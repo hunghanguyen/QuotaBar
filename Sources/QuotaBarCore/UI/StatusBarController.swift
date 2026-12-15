@@ -122,6 +122,12 @@ public final class StatusBarController: NSObject, NSPopoverDelegate {
         )
     }
 
+    public func popoverWillShow(_ notification: Notification) {
+        Task { [weak self] in
+            await self?.store.refresh(manual: true)
+        }
+    }
+
     public func popoverWillClose(_ notification: Notification) {
         if let event = NSApp.currentEvent, event.type == .leftMouseDown {
             lastCloseMouseDownEventNumber = event.eventNumber
