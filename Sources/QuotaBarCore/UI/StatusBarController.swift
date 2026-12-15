@@ -109,14 +109,14 @@ public final class StatusBarController: NSObject, NSPopoverDelegate {
         guard let quota = state.quota else {
             return RingItem(
                 letter: letter,
-                usedPercent: nil,
+                remainingPercent: nil,
                 severity: nil,
                 hasError: state.errorMessage != nil
             )
         }
         return RingItem(
             letter: letter,
-            usedPercent: quota.fiveHour.usedPercent,
+            remainingPercent: quota.fiveHour.remainingPercent,
             severity: quota.fiveHour.severity,
             hasError: state.errorMessage != nil
         )

@@ -7,27 +7,27 @@ public enum QuotaSeverity: Equatable, Sendable {
 }
 
 public struct QuotaWindow: Equatable, Sendable {
-    public let usedPercent: Double
+    public let remainingPercent: Double
     public let resetsAt: Date?
 
-    public init(usedPercent: Double, resetsAt: Date?) {
-        if usedPercent.isFinite {
-            self.usedPercent = min(max(usedPercent, 0), 100)
+    public init(remainingPercent: Double, resetsAt: Date?) {
+        if remainingPercent.isFinite {
+            self.remainingPercent = min(max(remainingPercent, 0), 100)
         } else {
-            self.usedPercent = 0
+            self.remainingPercent = 0
         }
         self.resetsAt = resetsAt
     }
 
     public var roundedPercent: Int {
-        Int(usedPercent.rounded())
+        Int(remainingPercent.rounded())
     }
 
     public var severity: QuotaSeverity {
-        if usedPercent < 70 {
+        if remainingPercent > 30 {
             return .normal
         }
-        if usedPercent < 90 {
+        if remainingPercent > 10 {
             return .warning
         }
         return .critical

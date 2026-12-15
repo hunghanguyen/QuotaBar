@@ -8,12 +8,12 @@ Built with **Swift 6**, **AppKit**, and **SwiftUI** — zero third-party depende
 
 ## Features
 
-- **Menu Bar Progress Rings:** Two Retina-crisp circular rings on the macOS menu bar showing **5-hour `% used`** for **Claude (`C`)** and **Antigravity Gemini (`A`)**, automatically adapting to macOS Light and Dark modes.
+- **Menu Bar Progress Rings:** Two Retina-crisp circular rings on the macOS menu bar showing **5-hour `% remaining`** (fuel-gauge style: 100% full → drains to 0%) for **Claude (`C`)** and **Antigravity Gemini (`A`)**, automatically adapting to macOS Light and Dark modes.
 - **Minimal by Default, Optional `%`:** Displays clean rings only by default, with a one-click toggle inside the popover to show or hide `%` values next to each ring (persisted via `UserDefaults`).
 - **Color-Coded Severity:**
-  - Green: `< 70%` used
-  - Amber / Orange: `70% – 89%` used
-  - Red: `≥ 90%` used
+  - Green: `> 30%` remaining
+  - Amber / Orange: `11% – 30%` remaining
+  - Red: `≤ 10%` remaining (at `0%`, the ring track highlights red so exhaustion is unmistakable)
   - Muted gray with `!`: unavailable / error with no cached value
 - **Detailed Click Popover:**
   - **Claude:** Plan badge (e.g., `Team`, `Pro`, `Max`), 5-hour limit & weekly limit progress bars, and local-timezone reset countdowns.
@@ -30,9 +30,9 @@ Built with **Swift 6**, **AppKit**, and **SwiftUI** — zero third-party depende
 
 ## Preview (Layout)
 
-**Menu Bar (compact default vs `%` enabled):**
+**Menu Bar (compact default vs `%` remaining enabled):**
 ```text
-(◔ C) (◔ A)          or          (◔ C) 37%  (◔ A) 13%
+(◔ C) (◔ A)          or          (◔ C) 63%  (◔ A) 87%
 ```
 
 **Click Popover:**
@@ -41,20 +41,20 @@ Built with **Swift 6**, **AppKit**, and **SwiftUI** — zero third-party depende
 │ QuotaBar                2p trước  [↻]│
 ├──────────────────────────────────────┤
 │ ● Claude  [Team]                     │
-│   5h limit                      0%   │
-│   [░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░]   │
+│   5h limit              100% còn lại │
+│   [██████████████████████████████]   │
 │   Chưa bắt đầu phiên                 │
 │                                      │
-│   Weekly limit                 42%   │
-│   [████████████░░░░░░░░░░░░░░░░░░]   │
+│   Weekly limit           58% còn lại │
+│   [█████████████████░░░░░░░░░░░░░]   │
 │   Reset sau 18g 02p · T4 10:59       │
 ├──────────────────────────────────────┤
 │ ● Antigravity  [Gemini]              │
-│   5h limit                     13%   │
-│   [████░░░░░░░░░░░░░░░░░░░░░░░░░░]   │
+│   5h limit               87% còn lại │
+│   [██████████████████████████░░░░]   │
 │   Reset sau 2g 55p                   │
 │                                      │
-│   Weekly limit                 44%   │
+│   Weekly limit           43% còn lại │
 │   [█████████████░░░░░░░░░░░░░░░░░]   │
 │   Reset sau 5n 16g · T2 08:44        │
 ├──────────────────────────────────────┤
@@ -137,5 +137,6 @@ swift test
 
 - **Zero tokens consumed:** Neither provider runs model inference.
 - **Claude:** Reads the existing Claude Code OAuth credential from macOS Keychain (`Claude Code-credentials` via `/usr/bin/security`, with fallback to `~/.claude/.credentials.json`) into memory only, then queries `GET https://api.anthropic.com/api/oauth/usage` using an **ephemeral `URLSession`** (`cachePolicy = .reloadIgnoringLocalCacheData`, `httpShouldHandleCookies = false`). Access tokens are never logged, cached to disk, or persisted in `UserDefaults`, and are sanitized out of error strings.
-- **Antigravity:** Discovers the `agy` binary (`~/.local/bin/agy`, `/opt/homebrew/bin/agy`, `/usr/local/bin/agy`, or `PATH`), runs `agy usage --json` asynchronously with a 15-second timeout, and extracts the **Gemini Models** `5h` and `weekly` buckets (`% used = (1 - remaining_fraction) * 100`).
+- **Antigravity:** Discovers the `agy` binary (`~/.local/bin/agy`, `/opt/homebrew/bin/agy`, `/usr/local/bin/agy`, or `PATH`), runs `agy usage --json` asynchronously with a 15-second timeout, and extracts the **Gemini Models** `5h` and `weekly` buckets (`% remaining = remaining_fraction * 100`).
+- **Claude conversion:** Anthropic's `/api/oauth/usage` reports `utilization` (`% used`), which QuotaBar converts to `% remaining = 100 - utilization` so both rings use the same intuitive fuel-gauge scale.
 - **No telemetry:** QuotaBar communicates only with Anthropic's usage endpoint and your local `agy` CLI.

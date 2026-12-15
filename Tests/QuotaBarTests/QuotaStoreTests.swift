@@ -109,8 +109,8 @@ final class QuotaStoreTests: XCTestCase {
         fetchedAt: Date
     ) -> ProviderQuota {
         ProviderQuota(
-            fiveHour: QuotaWindow(usedPercent: fiveHourPercent, resetsAt: fetchedAt.addingTimeInterval(3600)),
-            weekly: QuotaWindow(usedPercent: weeklyPercent, resetsAt: fetchedAt.addingTimeInterval(86400)),
+            fiveHour: QuotaWindow(remainingPercent: fiveHourPercent, resetsAt: fetchedAt.addingTimeInterval(3600)),
+            weekly: QuotaWindow(remainingPercent: weeklyPercent, resetsAt: fetchedAt.addingTimeInterval(86400)),
             planLabel: planLabel,
             fetchedAt: fetchedAt
         )

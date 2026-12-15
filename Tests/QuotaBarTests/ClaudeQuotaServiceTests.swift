@@ -189,9 +189,9 @@ final class ClaudeQuotaServiceTests: XCTestCase {
         )
 
         XCTAssertEqual(quota.planLabel, "Team")
-        XCTAssertEqual(quota.fiveHour.usedPercent, 0)
+        XCTAssertEqual(quota.fiveHour.remainingPercent, 100)
         XCTAssertNil(quota.fiveHour.resetsAt)
-        XCTAssertEqual(quota.weekly.usedPercent, 100)
+        XCTAssertEqual(quota.weekly.remainingPercent, 0)
         XCTAssertNotNil(quota.weekly.resetsAt)
         XCTAssertEqual(
             quota.weekly.resetsAt,

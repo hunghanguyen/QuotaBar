@@ -322,12 +322,19 @@ public final class ClaudeQuotaService: QuotaFetching, @unchecked Sendable {
             throw ClaudeQuotaError.invalidResponse
         }
 
+        let fiveHourRemaining = payload.fiveHour.utilization.isFinite
+            ? 100.0 - payload.fiveHour.utilization
+            : 0
+        let weeklyRemaining = payload.sevenDay.utilization.isFinite
+            ? 100.0 - payload.sevenDay.utilization
+            : 0
+
         let fiveHour = QuotaWindow(
-            usedPercent: payload.fiveHour.utilization,
+            remainingPercent: fiveHourRemaining,
             resetsAt: QuotaFormatting.parseISO8601(payload.fiveHour.resetsAt)
         )
         let weekly = QuotaWindow(
-            usedPercent: payload.sevenDay.utilization,
+            remainingPercent: weeklyRemaining,
             resetsAt: QuotaFormatting.parseISO8601(payload.sevenDay.resetsAt)
         )
 

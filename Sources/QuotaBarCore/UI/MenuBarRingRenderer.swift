@@ -3,18 +3,18 @@ import CoreGraphics
 
 public struct RingItem: Equatable, Sendable {
     public let letter: String
-    public let usedPercent: Double?
+    public let remainingPercent: Double?
     public let severity: QuotaSeverity?
     public let hasError: Bool
 
     public init(
         letter: String,
-        usedPercent: Double?,
+        remainingPercent: Double?,
         severity: QuotaSeverity?,
         hasError: Bool
     ) {
         self.letter = letter
-        self.usedPercent = usedPercent
+        self.remainingPercent = remainingPercent
         self.severity = severity
         self.hasError = hasError
     }
@@ -148,10 +148,10 @@ public enum MenuBarRingRenderer {
         )
         cgContext.strokePath()
 
-        if let rawPercent = item.usedPercent {
+        if let rawPercent = item.remainingPercent {
             let clamped = clampedPercent(rawPercent)
             if clamped > 0 {
-                let severity = item.severity ?? QuotaWindow(usedPercent: clamped, resetsAt: nil).severity
+                let severity = item.severity ?? QuotaWindow(remainingPercent: clamped, resetsAt: nil).severity
                 let arcColor = color(for: severity, isDarkAppearance: isDarkAppearance)
                 let startAngle = CGFloat.pi / 2
                 let endAngle = startAngle - (2 * CGFloat.pi * CGFloat(clamped / 100.0))
@@ -190,7 +190,11 @@ public enum MenuBarRingRenderer {
     }
 
     private static func trackColor(for item: RingItem, isDarkAppearance: Bool) -> NSColor {
-        if item.usedPercent == nil && item.hasError {
+        if let rawPercent = item.remainingPercent, clampedPercent(rawPercent) == 0 {
+            return color(for: .critical, isDarkAppearance: isDarkAppearance)
+                .withAlphaComponent(isDarkAppearance ? 0.50 : 0.40)
+        }
+        if item.remainingPercent == nil && item.hasError {
             return isDarkAppearance
                 ? NSColor.white.withAlphaComponent(0.42)
                 : NSColor.black.withAlphaComponent(0.35)
@@ -205,7 +209,7 @@ public enum MenuBarRingRenderer {
         isDarkAppearance: Bool
     ) -> NSAttributedString {
         let text: String
-        if item.usedPercent == nil {
+        if item.remainingPercent == nil {
             text = item.hasError ? "!" : "–"
         } else {
             text = item.letter
@@ -216,7 +220,7 @@ public enum MenuBarRingRenderer {
         let font = roundedDescriptor.flatMap { NSFont(descriptor: $0, size: 8.5) } ?? baseFont
 
         let textColor: NSColor
-        if item.usedPercent == nil {
+        if item.remainingPercent == nil {
             textColor = isDarkAppearance
                 ? NSColor.white.withAlphaComponent(0.68)
                 : NSColor.black.withAlphaComponent(0.60)
@@ -240,7 +244,7 @@ public enum MenuBarRingRenderer {
         isDarkAppearance: Bool
     ) -> NSAttributedString {
         let text: String
-        if let rawPercent = item.usedPercent {
+        if let rawPercent = item.remainingPercent {
             text = "\(Int(clampedPercent(rawPercent).rounded()))%"
         } else {
             text = "--"
@@ -248,7 +252,7 @@ public enum MenuBarRingRenderer {
 
         let font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .medium)
         let textColor: NSColor
-        if item.usedPercent == nil {
+        if item.remainingPercent == nil {
             textColor = isDarkAppearance
                 ? NSColor.white.withAlphaComponent(0.60)
                 : NSColor.black.withAlphaComponent(0.55)

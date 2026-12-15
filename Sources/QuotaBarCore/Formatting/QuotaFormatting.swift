@@ -32,7 +32,7 @@ public enum QuotaFormatting {
         includeClockTime: Bool
     ) -> String? {
         guard let resetsAt = window.resetsAt else {
-            return window.roundedPercent == 0 ? "Chưa bắt đầu phiên" : nil
+            return window.roundedPercent == 100 ? "Chưa bắt đầu phiên" : nil
         }
 
         let remainingSeconds = resetsAt.timeIntervalSince(now)
@@ -77,7 +77,7 @@ public enum QuotaFormatting {
         guard let quota else {
             return "\(prefix): --"
         }
-        return "\(prefix): 5h \(quota.fiveHour.roundedPercent)% · Weekly \(quota.weekly.roundedPercent)%"
+        return "\(prefix): 5h còn \(quota.fiveHour.roundedPercent)% · Weekly còn \(quota.weekly.roundedPercent)%"
     }
 
     private static func formatCountdown(seconds: Int) -> String {

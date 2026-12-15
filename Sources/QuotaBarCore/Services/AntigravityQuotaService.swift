@@ -126,9 +126,9 @@ public final class AntigravityQuotaService: QuotaFetching, @unchecked Sendable {
     }
 
     private static func makeWindow(from bucket: AgyUsagePayload.Bucket) -> QuotaWindow {
-        let usedPercent = (1.0 - bucket.remainingFraction) * 100.0
+        let remainingPercent = bucket.remainingFraction * 100.0
         let resetsAt = QuotaFormatting.parseISO8601(bucket.resetTime)
-        return QuotaWindow(usedPercent: usedPercent, resetsAt: resetsAt)
+        return QuotaWindow(remainingPercent: remainingPercent, resetsAt: resetsAt)
     }
 }
 

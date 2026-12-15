@@ -276,13 +276,16 @@ private struct QuotaRowView: View {
 
                 Spacer()
 
-                Text("\(window.roundedPercent)%")
+                Text("\(window.roundedPercent)% còn lại")
                     .font(.caption.weight(.semibold))
                     .monospacedDigit()
             }
 
             GeometryReader { geometry in
-                let fraction = CGFloat(min(max(window.usedPercent, 0), 100) / 100.0)
+                let clamped = window.remainingPercent.isFinite
+                    ? min(max(window.remainingPercent, 0), 100)
+                    : 0
+                let fraction = CGFloat(clamped / 100.0)
                 let fillWidth = max(fraction > 0 ? 4 : 0, geometry.size.width * fraction)
 
                 ZStack(alignment: .leading) {

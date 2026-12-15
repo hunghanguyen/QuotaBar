@@ -6,13 +6,13 @@ final class MenuBarRingRendererTests: XCTestCase {
     func testRenderProducesNonEmptyRetinaImageWithTemplateDisabled() {
         let claude = RingItem(
             letter: "C",
-            usedPercent: 25,
+            remainingPercent: 75,
             severity: .normal,
             hasError: false
         )
         let antigravity = RingItem(
             letter: "A",
-            usedPercent: 60,
+            remainingPercent: 40,
             severity: .normal,
             hasError: false
         )
@@ -38,13 +38,13 @@ final class MenuBarRingRendererTests: XCTestCase {
     func testShowPercentageIncreasesRenderedWidth() {
         let claude = RingItem(
             letter: "C",
-            usedPercent: 37,
+            remainingPercent: 63,
             severity: .normal,
             hasError: false
         )
         let antigravity = RingItem(
             letter: "A",
-            usedPercent: 13,
+            remainingPercent: 87,
             severity: .normal,
             hasError: false
         )
@@ -67,27 +67,27 @@ final class MenuBarRingRendererTests: XCTestCase {
 
     func testRendersDistinctImagesForDifferentPercentagesAndStates() throws {
         let emptyImage = MenuBarRingRenderer.render(
-            claude: RingItem(letter: "C", usedPercent: 0, severity: .normal, hasError: false),
-            antigravity: RingItem(letter: "A", usedPercent: 0, severity: .normal, hasError: false),
+            claude: RingItem(letter: "C", remainingPercent: 0, severity: .critical, hasError: false),
+            antigravity: RingItem(letter: "A", remainingPercent: 0, severity: .critical, hasError: false),
             showPercentage: false,
             isDarkAppearance: true
         )
         let midWarnImage = MenuBarRingRenderer.render(
-            claude: RingItem(letter: "C", usedPercent: 50, severity: .normal, hasError: false),
-            antigravity: RingItem(letter: "A", usedPercent: 85, severity: .warning, hasError: false),
+            claude: RingItem(letter: "C", remainingPercent: 50, severity: .normal, hasError: false),
+            antigravity: RingItem(letter: "A", remainingPercent: 15, severity: .warning, hasError: false),
             showPercentage: false,
             isDarkAppearance: true
         )
-        let errorCriticalImage = MenuBarRingRenderer.render(
-            claude: RingItem(letter: "C", usedPercent: nil, severity: nil, hasError: true),
-            antigravity: RingItem(letter: "A", usedPercent: 100, severity: .critical, hasError: false),
+        let errorFullImage = MenuBarRingRenderer.render(
+            claude: RingItem(letter: "C", remainingPercent: nil, severity: nil, hasError: true),
+            antigravity: RingItem(letter: "A", remainingPercent: 100, severity: .normal, hasError: false),
             showPercentage: false,
             isDarkAppearance: true
         )
 
         let emptyPNG = try pngData(for: emptyImage)
         let midWarnPNG = try pngData(for: midWarnImage)
-        let errorCriticalPNG = try pngData(for: errorCriticalImage)
+        let errorCriticalPNG = try pngData(for: errorFullImage)
 
         XCTAssertFalse(emptyPNG.isEmpty)
         XCTAssertNotEqual(emptyPNG, midWarnPNG)
@@ -98,13 +98,13 @@ final class MenuBarRingRendererTests: XCTestCase {
     func testLightAndDarkAppearanceRenderDistinctTrackAndLabelPixels() throws {
         let claude = RingItem(
             letter: "C",
-            usedPercent: 40,
+            remainingPercent: 60,
             severity: .normal,
             hasError: false
         )
         let antigravity = RingItem(
             letter: "A",
-            usedPercent: 75,
+            remainingPercent: 25,
             severity: .warning,
             hasError: false
         )

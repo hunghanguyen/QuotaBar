@@ -91,7 +91,7 @@ final class AntigravityQuotaServiceTests: XCTestCase {
         )
     }
 
-    func testParseGeminiGroupIgnoresThirdPartyAndConvertsRemainingToUsed() async throws {
+    func testParseGeminiGroupIgnoresThirdPartyAndReportsRemainingPercent() async throws {
         let fixture = """
         {
           "command": {
@@ -163,8 +163,8 @@ final class AntigravityQuotaServiceTests: XCTestCase {
                 )
             ]
         )
-        XCTAssertEqual(quota.fiveHour.usedPercent, 13.433, accuracy: 0.01)
-        XCTAssertEqual(quota.weekly.usedPercent, 43.942, accuracy: 0.01)
+        XCTAssertEqual(quota.fiveHour.remainingPercent, 86.567, accuracy: 0.01)
+        XCTAssertEqual(quota.weekly.remainingPercent, 56.058, accuracy: 0.01)
         XCTAssertEqual(quota.planLabel, "Gemini")
         XCTAssertEqual(quota.fetchedAt, fixedNow)
         XCTAssertEqual(
@@ -215,9 +215,9 @@ final class AntigravityQuotaServiceTests: XCTestCase {
 
         let quota = try await service.fetchQuota()
 
-        XCTAssertEqual(quota.fiveHour.usedPercent, 0)
+        XCTAssertEqual(quota.fiveHour.remainingPercent, 100)
         XCTAssertNil(quota.fiveHour.resetsAt)
-        XCTAssertEqual(quota.weekly.usedPercent, 100)
+        XCTAssertEqual(quota.weekly.remainingPercent, 0)
         XCTAssertNil(quota.weekly.resetsAt)
     }
 
